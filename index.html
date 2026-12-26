@@ -2,65 +2,166 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no">
 <title>STENDFLAME</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#101014;color:white;
- font-family:Arial,sans-serif;
-}
-header{
- padding:25px;background:#19191f;
- border-bottom:2px solid #e52b35;
-}
-h1{font-size:32px;letter-spacing:4px;margin:0}
-h1 span{color:#f13b42}
-main{padding:20px}
-.hero{
- background:linear-gradient(120deg,#431b20,#17171d);
- padding:30px 20px;border-radius:15px;
- margin-bottom:20px;
-}
-.hero h2{font-size:27px}
-.card{
- background:#202027;border-radius:13px;
- padding:20px;margin:14px 0;
- border:1px solid #393941;
-}
-button{
- background:#e52b35;color:white;border:0;
- padding:16px;width:100%;border-radius:8px;
- font-size:17px;font-weight:bold;
-}
-small{color:#aaa}
+body{margin:0;overflow:hidden;background:#111;color:white;font-family:Arial}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#logo{position:absolute;top:15px;left:15px;font-weight:bold;font-size:22px;letter-spacing:3px}
+#logo span{color:#ef343c}
+#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:27px}
+#score{position:absolute;top:15px;right:20px;font-size:18px}
+#joy{position:absolute;bottom:35px;left:35px;width:125px;height:125px;border:3px solid #ffffff77;border-radius:50%;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:#ffffff99}
+#shoot{position:absolute;bottom:55px;right:30px;width:85px;height:85px;border-radius:50%;background:#e52b35;border:3px solid white;color:white;font-weight:bold;pointer-events:auto;touch-action:none}
+#hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:11px;color:#ddd}
 </style>
 </head>
 <body>
-<header>
-<h1>STEND<span>FLAME</span></h1>
-<small>TACTICAL FPS</small>
-</header>
-<main>
-<section class="hero">
-<h2>ГОТОВИЙ ДО БОЮ?</h2>
-<p>Командний бій • 5 на 5</p>
-<button onclick="alert('3D-режим буде додано наступним етапом!')">
-ГРАТИ
-</button>
-</section>
-<div class="card">
-<h3>КОМАНДНИЙ БІЙ</h3>
-<p>Червона команда проти синьої.</p>
+<div id="hud">
+ <div id="logo">STEND<span>FLAME</span></div>
+ <div id="score">BLUE 0 : 0 RED</div>
+ <div id="cross">+</div>
+ <div id="joy"><div id="stick"></div></div>
+ <button id="shoot">FIRE</button>
+ <div id="hint">Ліворуч — рух • Праворуч — стрільба</div>
 </div>
-<div class="card">
-<h3>АРСЕНАЛ</h3>
-<p>Твоя зброя та спорядження.</p>
-</div>
-<div class="card">
-<h3>НАЛАШТУВАННЯ</h3>
-<p>Графіка та керування.</p>
-</div>
-</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bc4d8);
+scene.fog=new THREE.Fog(0xc9ad80,25,100);
+
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,150);
+camera.position.set(0,1.7,9);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x806040,2));
+const sun=new THREE.DirectionalLight(0xffe0b0,2);
+sun.position.set(10,20,10);
+scene.add(sun);
+
+function box(x,y,z,w,h,d,color){
+ const mesh=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  new THREE.MeshStandardMaterial({color})
+ );
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
+ return mesh;
+}
+
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(120,120),
+ new THREE.MeshStandardMaterial({color:0xc5a16c})
+);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Пустельне місто
+box(-12,3,-12,10,6,9,0xc99b65);
+box(12,3,-12,10,6,9,0xb88755);
+box(-12,3,10,10,6,9,0xd0a875);
+box(12,3,10,10,6,9,0xc29562);
+
+// Будинки та проходи
+box(-5,2,-20,8,4,7,0xd5aa78);
+box(5,2,-20,8,4,7,0xc99a68);
+box(-20,2,0,5,4,12,0xc59a68);
+box(20,2,0,5,4,12,0xd1a875);
+
+// Укриття
+box(0,.8,-7,3,1.6,2,0x98704a);
+box(-7,.8,3,3,1.6,2,0x98704a);
+box(7,.8,3,3,1.6,2,0x98704a);
+box(0,.8,13,3,1.6,2,0x98704a);
+
+// Мішені
+const targets=[];
+for(let i=0;i<4;i++){
+ const t=box(-9+i*6,1,-17,0.7,2,0.7,0x252b35);
+ targets.push(t);
+}
+
+// Зброя в руках
+const gun=new THREE.Group();
+const metal=new THREE.MeshStandardMaterial({color:0x292d32,metalness:.7,roughness:.3});
+const body=new THREE.Mesh(new THREE.BoxGeometry(.18,.18,.65),metal);
+body.position.set(.35,-.28,-.65);
+gun.add(body);
+const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.45,12),metal);
+barrel.rotation.x=Math.PI/2;
+barrel.position.set(.35,-.25,-1);
+gun.add(barrel);
+camera.add(gun);
+scene.add(camera);
+
+let forward=0,side=0,score=0;
+const joy=document.getElementById('joy');
+const stick=document.getElementById('stick');
+let active=false,startX=0,startY=0;
+
+joy.addEventListener('pointerdown',e=>{
+ active=true;startX=e.clientX;startY=e.clientY;
+ joy.setPointerCapture(e.pointerId);
+});
+joy.addEventListener('pointermove',e=>{
+ if(!active)return;
+ const dx=e.clientX-startX,dy=e.clientY-startY;
+ const x=Math.max(-35,Math.min(35,dx));
+ const y=Math.max(-35,Math.min(35,dy));
+ stick.style.transform=`translate(${x}px,${y}px)`;
+ side=x/35;forward=-y/35;
+});
+function release(){
+ active=false;forward=0;side=0;
+ stick.style.transform='translate(0,0)';
+}
+joy.addEventListener('pointerup',release);
+joy.addEventListener('pointercancel',release);
+
+document.getElementById('shoot').addEventListener('pointerdown',()=>{
+ const ray=new THREE.Raycaster();
+ ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=ray.intersectObjects(targets);
+ if(hits.length){
+  const target=hits[0].object;
+  target.material.color.set(0x36c66b);
+  score++;
+  document.getElementById('score').textContent='BLUE '+score+' : 0 RED';
+  setTimeout(()=>target.material.color.set(0x252b35),500);
+ }
+});
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dir=new THREE.Vector3();
+ camera.getWorldDirection(dir);
+ dir.y=0;dir.normalize();
+ const right=new THREE.Vector3().crossVectors(dir,camera.up).normalize();
+ camera.position.addScaledVector(dir,forward*.12);
+ camera.position.addScaledVector(right,side*.12);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-22,22);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-23,23);
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
 </body>
 </html>
